@@ -89,13 +89,14 @@ class ChatServer:
     def add_chatroom(self, room_id, room_object):
         self.__chatrooms[room_id] = room_object
     def add_to_selector(self, selector_type, current_socket, server_function):
-        if selector_type == "read":
-            self.__read_selector.register(current_socket, selectors.EVENT_READ, server_function)
-        elif selector_type == "write":
-            self.__write_selector.register(current_socket, selectors.EVENT_WRITE)
-        elif selector_type == "both":
-            self.__read_selector.register(current_socket, selectors.EVENT_READ, server_function)
-            self.__write_selector.register(current_socket, selectors.EVENT_WRITE)
+        match selector_type:
+            case "read":
+                self.__read_selector.register(current_socket, selectors.EVENT_READ, server_function)
+            case "write":
+                self.__write_selector.register(current_socket, selectors.EVENT_WRITE)
+            case "both":
+                self.__read_selector.register(current_socket, selectors.EVENT_READ, server_function)
+                self.__write_selector.register(current_socket, selectors.EVENT_WRITE)
     def remove_from_selectors(self, client_socket):
         self.__read_selector.unregister(client_socket)
         self.__write_selector.unregister(client_socket)
@@ -138,118 +139,125 @@ class ChatServer:
         message_dict = receive_and_decrypt(client_object)
         message_type = message_dict["message_type"]
 
-        if message_type == "-SIGN-UP-":
-            username = message_dict["username"]
-            if not database_calls.username_in_db(username):
-                email_address = message_dict["email"]
-                hashed_password = message_dict["hashed_password"]
-                double_hashed_password = server_encryption.hash_again(hashed_password)
-                salt = message_dict["salt"]
-                database_calls.add_user(username, email_address, double_hashed_password, salt)
-                response_dict = {"outcome": "-SUCCESS-"}
-                client_object.set_name(username)
-                print("Client signed up with username", username)
-            else:
-                response_dict = {"outcome": "-ERROR-"}
-            message_bytes = message_to_bytes("-SIGN-UP-RESULT-", response_dict)
-            encrypt_and_send(client_object, message_bytes)
+        match message_type:
 
-        elif message_type == "-LOG-IN-":
-            username = message_dict["username"]
-            if database_calls.username_in_db(username):
-                user_dict = database_calls.get_user(username)
-                if not user_dict["locked"]:
-                    response_bytes = message_to_bytes("-SALT-", {"salt": user_dict["salt"]})
-                    encrypt_and_send(client_object, response_bytes)
-                    response_dict = receive_and_decrypt(client_object)
-                    assert response_dict["message_type"] == "-HASHED-PASSWORD-"
-                    hashed_password = response_dict["hashed_password"]
+            case "-SIGN-UP-":
+                username = message_dict["username"]
+                if not database_calls.username_in_db(username):
+                    email_address = message_dict["email"]
+                    hashed_password = message_dict["hashed_password"]
                     double_hashed_password = server_encryption.hash_again(hashed_password)
-                    if double_hashed_password == user_dict["double_hashed_password"]:
-                        result = "-SUCCESS-"
-                        client_object.set_name(username)
-                        print("Client logged in with username", username)
-                    else:
-                        result = "-FAILURE-"
-                    result_bytes = message_to_bytes("-RESULT-", {"result": result})
-                    encrypt_and_send(client_object, result_bytes)
+                    salt = message_dict["salt"]
+                    database_calls.add_user(username, email_address, double_hashed_password, salt)
+                    response_dict = {"outcome": "-SUCCESS-"}
+                    client_object.set_name(username)
+                    print("Client signed up with username", username)
                 else:
-                    result_bytes = message_to_bytes("-ERROR-", {"outcome": "-LOCKED-"})
+                    response_dict = {"outcome": "-ERROR-"}
+                message_bytes = message_to_bytes("-SIGN-UP-RESULT-", response_dict)
+                encrypt_and_send(client_object, message_bytes)
+
+            case "-LOG-IN-":
+                username = message_dict["username"]
+                if database_calls.username_in_db(username):
+                    user_dict = database_calls.get_user(username)
+                    if not user_dict["locked"]:
+                        response_bytes = message_to_bytes("-SALT-", {"salt": user_dict["salt"]})
+                        encrypt_and_send(client_object, response_bytes)
+                        response_dict = receive_and_decrypt(client_object)
+                        assert response_dict["message_type"] == "-HASHED-PASSWORD-"
+                        hashed_password = response_dict["hashed_password"]
+                        double_hashed_password = server_encryption.hash_again(hashed_password)
+                        if double_hashed_password == user_dict["double_hashed_password"]:
+                            result = "-SUCCESS-"
+                            client_object.set_name(username)
+                            print("Client logged in with username", username)
+                        else:
+                            result = "-FAILURE-"
+                        result_bytes = message_to_bytes("-RESULT-", {"result": result})
+                        encrypt_and_send(client_object, result_bytes)
+                    else:
+                        result_bytes = message_to_bytes("-ERROR-", {"outcome": "-LOCKED-"})
+                        encrypt_and_send(client_object, result_bytes)
+                else:
+                    result_bytes = message_to_bytes("-ERROR-", {"outcome": "-NOT-FOUND-"})
                     encrypt_and_send(client_object, result_bytes)
-            else:
-                result_bytes = message_to_bytes("-ERROR-", {"outcome": "-NOT-FOUND-"})
-                encrypt_and_send(client_object, result_bytes)
 
-        elif message_type == "-DM-":
-            message_dict["sender"] = client_object.get_name()
-            message_dict["time_sent"] = time.time()
-            database_calls.add_message(message_dict)
+            case "-DM-":
+                message_dict["sender"] = client_object.get_name()
+                message_dict["time_sent"] = time.time()
+                database_calls.add_message(message_dict)
+                recipient = message_dict["recipient"]
+                recipient_object = self.get_client_object_from_username(recipient)
+                if recipient_object is not None: # if the recipient is currently connected
+                    message_bytes = message_to_bytes("-DM-", message_dict)
+                    encrypt_and_send(recipient_object, message_bytes)
 
-        elif message_type == "-TEXT-":
-            room_id = client_object.get_current_room_id()
-            message_dict["sender"] = client_object.get_name()
-            message_dict["time_sent"] = time.time()
-            self.broadcast(client_socket, cbor2.dumps(message_dict), room_id)
+            case "-TEXT-":
+                room_id = client_object.get_current_room_id()
+                message_dict["sender"] = client_object.get_name()
+                message_dict["time_sent"] = time.time()
+                self.broadcast(client_socket, cbor2.dumps(message_dict), room_id)
 
-        elif message_type == "-USERNAME-":
-            username = message_dict["username"]
-            client_object.set_name(username)
-            print("Client's username is", username)
+            case "-USERNAME-":
+                username = message_dict["username"]
+                client_object.set_name(username)
+                print("Client's username is", username)
 
-        elif message_type == "-LEAVE-ROOM-":
-            name = client_object.get_name()
-            room_id = client_object.get_current_room_id()
-            room_object = self.get_chatrooms()[room_id]
-            room_object.remove_member(client_socket)
-            members_list = room_object.get_members_names(self)
-            message_bytes = message_to_bytes("-DISCONNECT-", {"user": name, "members": members_list})
-            self.broadcast(client_socket, message_bytes, room_id)
-            client_object.set_current_room_id(None)
-            print(name, "left room", room_id)
-
-        elif message_type == "-SET-ROOM-ID-":
-            room_id = message_dict["room_id"]
-            client_object.set_current_room_id(room_id)
-            if room_id is not None:
+            case "-LEAVE-ROOM-":
+                name = client_object.get_name()
+                room_id = client_object.get_current_room_id()
                 room_object = self.get_chatrooms()[room_id]
-                room_object.add_member(client_socket)
-                members_names = room_object.get_members_names(self)
-                client_name = client_object.get_name()
-                message_bytes = message_to_bytes("-JOIN-", {"user": client_name, "members": members_names})
+                room_object.remove_member(client_socket)
+                members_list = room_object.get_members_names(self)
+                message_bytes = message_to_bytes("-DISCONNECT-", {"user": name, "members": members_list})
                 self.broadcast(client_socket, message_bytes, room_id)
-            print(client_object.get_name(), "joined room", client_object.get_current_room_id())
+                client_object.set_current_room_id(None)
+                print(name, "left room", room_id)
 
-        elif message_type == "-GET-ROOM-DETAILS-":
-            room_id = client_object.get_current_room_id()
-            room_dict = self.get_room_details(room_id)
-            message_bytes = message_to_bytes("-ROOM-DETAILS-", {"room_dict": room_dict})
-            encrypt_and_send(client_object, message_bytes)
+            case "-SET-ROOM-ID-":
+                room_id = message_dict["room_id"]
+                client_object.set_current_room_id(room_id)
+                if room_id is not None:
+                    room_object = self.get_chatrooms()[room_id]
+                    room_object.add_member(client_socket)
+                    members_names = room_object.get_members_names(self)
+                    client_name = client_object.get_name()
+                    message_bytes = message_to_bytes("-JOIN-", {"user": client_name, "members": members_names})
+                    self.broadcast(client_socket, message_bytes, room_id)
+                print(client_object.get_name(), "joined room", client_object.get_current_room_id())
 
-        elif message_type == "-GET-CHATROOMS-":
-            chatrooms_list = []
-            for room in self.get_chatrooms().values(): # list of chatroom objects
-                room_id = room.get_room_id()
+            case "-GET-ROOM-DETAILS-":
+                room_id = client_object.get_current_room_id()
                 room_dict = self.get_room_details(room_id)
-                chatrooms_list.append(room_dict)
-            message_bytes = message_to_bytes("-CHATROOMS-", {"chatrooms": chatrooms_list})
-            encrypt_and_send(client_object, message_bytes)
+                message_bytes = message_to_bytes("-ROOM-DETAILS-", {"room_dict": room_dict})
+                encrypt_and_send(client_object, message_bytes)
 
-        elif message_type == "-GET-FRIENDS-":
-            current_user = client_object.get_name()
-            friends_list = database_calls.get_friends(current_user)
-            message_bytes = message_to_bytes("-FRIENDS-", {"friends_list": friends_list})
-            encrypt_and_send(client_object, message_bytes)
+            case "-GET-CHATROOMS-":
+                chatrooms_list = []
+                for room in self.get_chatrooms().values(): # list of chatroom objects
+                    room_id = room.get_room_id()
+                    room_dict = self.get_room_details(room_id)
+                    chatrooms_list.append(room_dict)
+                message_bytes = message_to_bytes("-CHATROOMS-", {"chatrooms": chatrooms_list})
+                encrypt_and_send(client_object, message_bytes)
 
-        elif message_type == "-GET-MESSAGES-":
-            current_user = client_object.get_name()
-            recipient = message_dict["recipient"]
-            messages = database_calls.get_messages(current_user, recipient)
-            message_bytes = message_to_bytes("-MESSAGES-", {"messages": messages})
-            encrypt_and_send(client_object, message_bytes)
+            case "-GET-FRIENDS-":
+                current_user = client_object.get_name()
+                friends_list = database_calls.get_friends(current_user)
+                message_bytes = message_to_bytes("-FRIENDS-", {"friends_list": friends_list})
+                encrypt_and_send(client_object, message_bytes)
 
-        else:
-            print("other message")
-            print(message_dict)
+            case "-GET-MESSAGES-":
+                current_user = client_object.get_name()
+                recipient = message_dict["recipient"]
+                messages = database_calls.get_messages(current_user, recipient)
+                message_bytes = message_to_bytes("-MESSAGES-", {"messages": messages})
+                encrypt_and_send(client_object, message_bytes)
+
+            case _:
+                print("other message")
+                print(message_dict)
 
     def get_room_details(self, room_id):
         room = self.get_chatrooms()[room_id]
