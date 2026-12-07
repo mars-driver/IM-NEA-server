@@ -101,6 +101,13 @@ class ChatServer:
         self.__read_selector.unregister(client_socket)
         self.__write_selector.unregister(client_socket)
 
+    def get_client_object_from_username(self, client_username):
+        for client_object in self.__clients.values():
+            if client_object.get_name() == client_username:
+                return client_object
+        else:
+            return None
+
     def init_server(self):
         server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.set_socket(server_socket)

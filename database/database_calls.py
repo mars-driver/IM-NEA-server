@@ -58,10 +58,7 @@ def get_messages(username_a, username_b):
             "time_sent": message[4]
         }
         messages_list.append(message_dict)
-
-
     con.close()
-    print("[db calls]", messages_list)
     return messages_list
 
 def add_message(message_dict):
