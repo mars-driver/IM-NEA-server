@@ -206,11 +206,6 @@ class ChatServer:
                 message_dict["time_sent"] = time.time()
                 self.broadcast(client_socket, cbor2.dumps(message_dict), room_id)
 
-            case "-USERNAME-":
-                username = message_dict["username"]
-                client_object.set_name(username)
-                print("Client's username is", username)
-
             case "-LEAVE-ROOM-":
                 name = client_object.get_name()
                 room_id = client_object.get_current_room_id()
