@@ -12,21 +12,22 @@ def get_user(username):
     con = sqlite3.connect("C:\\Users\miran\PycharmProjects\IM_NEA_prototypes\database\database.db")
     c = con.cursor()
     c.execute("SELECT * FROM account WHERE username = ?;", (username,))
-    account_id, username, email_address, double_hashed_password, salt, locked = c.fetchone()
+    account_id, username, email_address, double_hashed_password, salt, public_key, locked = c.fetchone()
     con.close()
     values_dict = {
         "username": username,
         "double_hashed_password": double_hashed_password,
         "salt": salt,
+        "public_key": public_key,
         "locked": locked
     }
     return values_dict
 
-def add_user(username, email, double_hashed_password, salt):
+def add_user(username, email, double_hashed_password, salt, public_key):
     con = sqlite3.connect("C:\\Users\miran\PycharmProjects\IM_NEA_prototypes\database\database.db")
     c = con.cursor()
-    c.execute("INSERT INTO account (username, email, double_hashed_password, salt, locked) VALUES (?, ?, ?, ?, False);",
-              (username, email, double_hashed_password, salt))
+    c.execute("INSERT INTO account (username, email, double_hashed_password, salt, public_key, locked) VALUES (?, ?, ?, ?, ?, False);",
+              (username, email, double_hashed_password, salt, public_key))
     con.commit()
     con.close()
 

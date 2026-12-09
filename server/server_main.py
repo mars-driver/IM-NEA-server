@@ -18,8 +18,8 @@ assert host == currenthost
 my_server = server.ChatServer(currenthost, MY_PORT)
 
 # TEST ROOM
-my_server.add_chatroom("001", server.ChatRoom("001", "test room", "admin"))
-my_server.add_chatroom("002", server.ChatRoom("002", "second test room", "admin"))
+my_server.add_chatroom("001", server.ChatRoom("001", "room 1", "admin"))
+my_server.add_chatroom("002", server.ChatRoom("002", "room 2", "admin"))
 my_server.add_chatroom("003", server.ChatRoom("003", "room 3", "admin"))
 #my_server.add_chatroom("004", server.ChatRoom("004", "four extra rooms!", "admin"))
 

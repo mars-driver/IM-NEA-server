@@ -155,7 +155,8 @@ class ChatServer:
                     hashed_password = message_dict["hashed_password"]
                     double_hashed_password = server_encryption.hash_again(hashed_password)
                     salt = message_dict["salt"]
-                    database_calls.add_user(username, email_address, double_hashed_password, salt)
+                    public_key = message_dict["public_key"]
+                    database_calls.add_user(username, email_address, double_hashed_password, salt, public_key)
                     response_dict = {"outcome": "-SUCCESS-"}
                     client_object.set_name(username)
                     print("Client signed up with username", username)
@@ -194,8 +195,8 @@ class ChatServer:
                 message_dict["sender"] = client_object.get_name()
                 message_dict["time_sent"] = time.time()
                 database_calls.add_message(message_dict)
-                recipient = message_dict["recipient"]
-                recipient_object = self.get_client_object_from_username(recipient)
+                recipient_username = message_dict["recipient"]
+                recipient_object = self.get_client_object_from_username(recipient_username)
                 if recipient_object is not None: # if the recipient is currently connected
                     message_bytes = message_to_bytes("-DM-", message_dict)
                     encrypt_and_send(recipient_object, message_bytes)
@@ -252,9 +253,14 @@ class ChatServer:
 
             case "-GET-MESSAGES-":
                 current_user = client_object.get_name()
-                recipient = message_dict["recipient"]
-                messages = database_calls.get_messages(current_user, recipient)
-                message_bytes = message_to_bytes("-MESSAGES-", {"messages": messages})
+                recipient_username = message_dict["recipient"]
+                recipient_dict = database_calls.get_user(recipient_username)
+                recipient_public_key = recipient_dict["public_key"]
+                messages = database_calls.get_messages(current_user, recipient_username)
+                message_bytes = message_to_bytes("-MESSAGES-", {
+                    "public_key": recipient_public_key,
+                    "messages": messages
+                })
                 encrypt_and_send(client_object, message_bytes)
 
             case _:
