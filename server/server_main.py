@@ -11,7 +11,7 @@ MY_PORT = 13108
 currenthost = HOMEHOST
 
 host = server.get_server_address()
-print(host)
+print("Server is running on ip address", host)
 assert host == currenthost
 
 # SERVER

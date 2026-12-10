@@ -247,7 +247,14 @@ class ChatServer:
 
             case "-GET-FRIENDS-":
                 current_user = client_object.get_name()
-                friends_list = database_calls.get_friends(current_user)
+                usernames_list = database_calls.get_friends(current_user)
+                friends_list = []
+                for username in usernames_list:
+                    if self.get_client_object_from_username(username) is not None:
+                        status = "online"
+                    else:
+                        status = "offline"
+                    friends_list.append((username, status))
                 message_bytes = message_to_bytes("-FRIENDS-", {"friends_list": friends_list})
                 encrypt_and_send(client_object, message_bytes)
 
@@ -289,7 +296,6 @@ class ChatServer:
 
     def run(self):
         self.init_server()
-        print("Running server...")
         while True:
             for key, _ in self.get_read_selector().select():
                 socket, callback = key.fileobj, key.data
