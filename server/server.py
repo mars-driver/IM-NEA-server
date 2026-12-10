@@ -251,9 +251,9 @@ class ChatServer:
                 friends_list = []
                 for username in usernames_list:
                     if self.get_client_object_from_username(username) is not None:
-                        status = "online"
+                        status = 1
                     else:
-                        status = "offline"
+                        status = 0
                     friends_list.append((username, status))
                 message_bytes = message_to_bytes("-FRIENDS-", {"friends_list": friends_list})
                 encrypt_and_send(client_object, message_bytes)
