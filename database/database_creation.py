@@ -40,6 +40,7 @@ if __name__ == "__main__":
     recipient TEXT,
     message TEXT,
     time_sent TEXT,
+    read_receipt INTEGER,
     FOREIGN KEY (sender) REFERENCES account (username),
     FOREIGN KEY (recipient) REFERENCES account (username)
     )"""

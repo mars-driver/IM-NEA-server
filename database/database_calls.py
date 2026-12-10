@@ -26,8 +26,10 @@ def get_user(username):
 def add_user(username, email, double_hashed_password, salt, public_key):
     con = sqlite3.connect("C:\\Users\miran\PycharmProjects\IM_NEA_prototypes\database\database.db")
     c = con.cursor()
-    c.execute("INSERT INTO account (username, email, double_hashed_password, salt, public_key, locked) VALUES (?, ?, ?, ?, ?, False);",
-              (username, email, double_hashed_password, salt, public_key))
+    c.execute("""
+    INSERT INTO account (username, email, double_hashed_password, salt, public_key, locked) 
+    VALUES (?, ?, ?, ?, ?, False);
+    """,(username, email, double_hashed_password, salt, public_key))
     con.commit()
     con.close()
 
@@ -56,7 +58,8 @@ def get_messages(username_a, username_b):
             "sender": message[1],
             "recipient": message[2],
             "content": message[3],
-            "time_sent": message[4]
+            "time_sent": message[4],
+            "read_receipt": message[5]
         }
         messages_list.append(message_dict)
     con.close()
@@ -69,7 +72,23 @@ def add_message(message_dict):
     time_sent = message_dict["time_sent"]
     con = sqlite3.connect("C:\\Users\miran\PycharmProjects\IM_NEA_prototypes\database\database.db")
     c = con.cursor()
-    c.execute("INSERT INTO message (sender, recipient, message, time_sent) VALUES (?, ?, ?, ?);",
-              (sender, recipient, message, time_sent))
+    c.execute("""
+    INSERT INTO message (sender, recipient, message, time_sent, read_receipt) 
+    VALUES (?, ?, ?, ?, False);
+    """,(sender, recipient, message, time_sent))
+    con.commit()
+    con.close()
+
+def read_messages(sender, recipient):
+    """
+    sets all messages sent by sender to recipient as read
+    """
+    con = sqlite3.connect("C:\\Users\miran\PycharmProjects\IM_NEA_prototypes\database\database.db")
+    c = con.cursor()
+    c.execute("""
+    UPDATE message 
+    SET read_receipt = True 
+    WHERE sender = ? AND recipient = ?;
+    """, (sender, recipient))
     con.commit()
     con.close()

@@ -196,6 +196,7 @@ class ChatServer:
                 message_dict["time_sent"] = time.time()
                 database_calls.add_message(message_dict)
                 recipient_username = message_dict["recipient"]
+                database_calls.read_messages(recipient_username, client_object.get_name())
                 recipient_object = self.get_client_object_from_username(recipient_username)
                 if recipient_object is not None: # if the recipient is currently connected
                     message_bytes = message_to_bytes("-DM-", message_dict)
@@ -261,6 +262,7 @@ class ChatServer:
             case "-GET-MESSAGES-":
                 current_user = client_object.get_name()
                 recipient_username = message_dict["recipient"]
+                database_calls.read_messages(recipient_username, current_user) # sets all messages sent to the user as read
                 recipient_dict = database_calls.get_user(recipient_username)
                 recipient_public_key = recipient_dict["public_key"]
                 messages = database_calls.get_messages(current_user, recipient_username)
