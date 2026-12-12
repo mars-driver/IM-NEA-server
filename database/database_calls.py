@@ -78,6 +78,15 @@ def get_messages(username_a, username_b):
     con.close()
     return messages_list
 
+def get_unread_messages(username, friend):
+    con = sqlite3.connect(DATABASE_FILE_PATH)
+    c = con.cursor()
+    c.execute("SELECT * FROM message WHERE sender = ? AND recipient = ? AND read_receipt = False;", (friend, username))
+    results = c.fetchall()
+    con.close()
+    num_unread = len(results)
+    return num_unread
+
 def add_message(message_dict):
     sender = message_dict["sender"]
     recipient = message_dict["recipient"]

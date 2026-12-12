@@ -256,11 +256,12 @@ class ChatServer:
                         usernames = [friend_dict["sender"], friend_dict["recipient"]]
                         usernames.remove(current_user)
                         username = usernames[0]
+                        num_unread = database_calls.get_unread_messages(current_user, username)
                         if self.get_client_object_from_username(username) is not None:
                             status = 1
                         else:
                             status = 0
-                        friends_list.append((username, status))
+                        friends_list.append((username, status, num_unread))
                     elif friend_dict["recipient"] == current_user:
                         pending_list.append(friend_dict["sender"])
                 message_bytes = message_to_bytes("-FRIENDS-", {
