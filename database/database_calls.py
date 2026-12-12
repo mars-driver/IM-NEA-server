@@ -3,9 +3,9 @@ import os
 
 os.chdir("..")
 os.chdir("database")
-current_dir = os.getcwd()
+current_directory = os.getcwd()
 
-DATABASE_FILE_PATH = os.path.join(current_dir, "database.db")
+DATABASE_FILE_PATH = os.path.join(current_directory, "database.db")
 
 def username_in_db(username):
     con = sqlite3.connect(DATABASE_FILE_PATH)
