@@ -152,11 +152,9 @@ class ChatServer:
                 username = message_dict["username"]
                 if not database_calls.username_in_db(username):
                     email_address = message_dict["email"]
-                    hashed_password = message_dict["hashed_password"]
-                    double_hashed_password = server_encryption.hash_again(hashed_password)
                     salt = message_dict["salt"]
                     public_key = message_dict["public_key"]
-                    database_calls.add_user(username, email_address, double_hashed_password, salt, public_key)
+                    database_calls.add_user(username, email_address, salt, public_key)
                     response_dict = {"outcome": "-SUCCESS-"}
                     client_object.set_name(username)
                     print("Client signed up with username", username)
@@ -170,13 +168,18 @@ class ChatServer:
                 if database_calls.username_in_db(username):
                     user_dict = database_calls.get_user(username)
                     if not user_dict["locked"]:
-                        response_bytes = message_to_bytes("-SALT-", {"salt": user_dict["salt"]})
+                        random_challenge = server_encryption.generate_random_challenge()
+                        response_bytes = message_to_bytes("-SALT-", {
+                            "salt": user_dict["salt"],
+                            "challenge": random_challenge
+                        })
                         encrypt_and_send(client_object, response_bytes)
                         response_dict = receive_and_decrypt(client_object)
-                        assert response_dict["message_type"] == "-HASHED-PASSWORD-"
-                        hashed_password = response_dict["hashed_password"]
-                        double_hashed_password = server_encryption.hash_again(hashed_password)
-                        if double_hashed_password == user_dict["double_hashed_password"]:
+
+                        assert response_dict["message_type"] == "-SIGNATURE-"
+                        signature = response_dict["signature"]
+                        user_public_key = user_dict["public_key"]
+                        if server_encryption.verify_client_login(user_public_key, signature, random_challenge):
                             result = "-SUCCESS-"
                             client_object.set_name(username)
                             print("Client logged in with username", username)

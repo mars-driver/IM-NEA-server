@@ -82,5 +82,16 @@ def string_to_key(key_string):
     """
     return ecdsa.VerifyingKey.from_string(key_string, curve=CURVE)
 
-def hash_again(hashed_password):
-    return str(sha256(hashed_password.encode()).hexdigest())
+def generate_random_challenge():
+    return urandom(16)
+
+def verify_client_login(public_key, signature, challenge):
+    """
+    A procedure to verify the server - will raise BadSignatureError if verification fails
+    """
+    public_key_object = string_to_key(bytes.fromhex(public_key))
+    try:
+        public_key_object.verify(signature, challenge) # returns True if the verification passes, and throws an error if it fails
+        return True
+    except:
+        return False
