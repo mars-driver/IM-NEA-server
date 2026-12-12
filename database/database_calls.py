@@ -32,18 +32,24 @@ def add_user(username, email, double_hashed_password, salt, public_key):
     """,(username, email, double_hashed_password, salt, public_key))
     con.commit()
     con.close()
+    add_friend("marsjdriver", username)
 
 def get_friends(username):
     con = sqlite3.connect("C:\\Users\miran\PycharmProjects\IM_NEA_prototypes\database\database.db")
     c = con.cursor()
     friends_list = []
-    c.execute("SELECT username_2 FROM friends WHERE username_1 = ?;", (username,))
+    c.execute("""
+    SELECT sender, recipient, accepted 
+    FROM friends 
+    WHERE sender = ? OR recipient = ?;
+    """, (username,username))
     for friend in c.fetchall():
-        friends_list.append(friend[0])
-    c.execute("SELECT username_1 FROM friends WHERE username_2 = ?;", (username,))
-    for friend in c.fetchall():
-        friends_list.append(friend[0])
-    con.close()
+        friend_dict = {
+            "sender": friend[0],
+            "recipient": friend[1],
+            "accepted": friend[2]
+        }
+        friends_list.append(friend_dict)
     return friends_list
 
 def get_messages(username_a, username_b):
@@ -90,5 +96,58 @@ def read_messages(sender, recipient):
     SET read_receipt = True 
     WHERE sender = ? AND recipient = ?;
     """, (sender, recipient))
+    con.commit()
+    con.close()
+
+def add_friend(sender, recipient):
+    """
+    adds a new friend record to the database
+    """
+    con = sqlite3.connect("C:\\Users\miran\PycharmProjects\IM_NEA_prototypes\database\database.db")
+    c = con.cursor()
+    c.execute("""
+    INSERT OR REPLACE INTO friends (sender, recipient, accepted) 
+    VALUES (?, ?, False);
+    """, (sender, recipient))
+    con.commit()
+    con.close()
+
+def accept_friend(sender, recipient):
+    """
+    updates "accepted" field in the friend record to True
+    """
+    con = sqlite3.connect("C:\\Users\miran\PycharmProjects\IM_NEA_prototypes\database\database.db")
+    c = con.cursor()
+    c.execute("""
+    UPDATE friends
+    SET accepted = True
+    WHERE sender = ? AND recipient = ?;
+    """, (sender, recipient))
+    con.commit()
+    con.close()
+
+def remove_friend(sender, recipient):
+    """
+    removes the record with the given usernames from the friends table
+    """
+    con = sqlite3.connect("C:\\Users\miran\PycharmProjects\IM_NEA_prototypes\database\database.db")
+    c = con.cursor()
+    c.execute("""
+    DELETE FROM friends
+    WHERE (sender = ? AND recipient = ?) OR (sender = ? AND recipient = ?);
+    """, (sender, recipient, recipient, sender))
+    con.commit()
+    con.close()
+
+def block_user(blocker, blocked):
+    """
+    adds a new blocked record to the blocked table
+    """
+    con = sqlite3.connect("C:\\Users\miran\PycharmProjects\IM_NEA_prototypes\database\database.db")
+    c = con.cursor()
+    c.execute("""
+    INSERT INTO blocked (blocker, blocked) 
+    VALUES (?, ?);
+    """,(blocker, blocked))
     con.commit()
     con.close()

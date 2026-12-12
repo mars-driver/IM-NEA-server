@@ -248,15 +248,25 @@ class ChatServer:
 
             case "-GET-FRIENDS-":
                 current_user = client_object.get_name()
-                usernames_list = database_calls.get_friends(current_user)
+                friends_dicts_list = database_calls.get_friends(current_user)
                 friends_list = []
-                for username in usernames_list:
-                    if self.get_client_object_from_username(username) is not None:
-                        status = 1
-                    else:
-                        status = 0
-                    friends_list.append((username, status))
-                message_bytes = message_to_bytes("-FRIENDS-", {"friends_list": friends_list})
+                pending_list = []
+                for friend_dict in friends_dicts_list:
+                    if friend_dict["accepted"]:
+                        usernames = [friend_dict["sender"], friend_dict["recipient"]]
+                        usernames.remove(current_user)
+                        username = usernames[0]
+                        if self.get_client_object_from_username(username) is not None:
+                            status = 1
+                        else:
+                            status = 0
+                        friends_list.append((username, status))
+                    elif friend_dict["recipient"] == current_user:
+                        pending_list.append(friend_dict["sender"])
+                message_bytes = message_to_bytes("-FRIENDS-", {
+                    "friends_list": friends_list,
+                    "pending_list": pending_list
+                })
                 encrypt_and_send(client_object, message_bytes)
 
             case "-GET-MESSAGES-":
@@ -271,6 +281,30 @@ class ChatServer:
                     "messages": messages
                 })
                 encrypt_and_send(client_object, message_bytes)
+
+            case "-ADD-FRIEND-":
+                current_user = client_object.get_name()
+                new_friend = message_dict["friend"]
+                database_calls.add_friend(current_user, new_friend)
+                print(current_user, "added", new_friend)
+
+            case "-REMOVE-FRIEND-":
+                current_user = client_object.get_name()
+                friend = message_dict["friend"]
+                database_calls.remove_friend(current_user, friend)
+                print(current_user, "removed", friend)
+
+            case "-ACCEPT-REQUEST-":
+                current_user = client_object.get_name()
+                new_friend = message_dict["friend"]
+                database_calls.accept_friend(new_friend, current_user)
+                print(current_user, "accepted request from", new_friend)
+
+            case "-BLOCK-USER-":
+                current_user = client_object.get_name()
+                blocked_user = message_dict["blocked_user"]
+                database_calls.block_user(current_user, blocked_user)
+                print(current_user, "blocked", blocked_user)
 
             case _:
                 print("other message")

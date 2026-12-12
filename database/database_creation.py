@@ -20,15 +20,26 @@ if __name__ == "__main__":
     )"""
     cursor.execute(create_account)
 
+    # BLOCKED TABLE
+    create_blocked = """
+    CREATE TABLE IF NOT EXISTS blocked(
+    blocker TEXT,
+    blocked TEXT,
+    PRIMARY KEY (blocker, blocked),
+    FOREIGN KEY (blocker) REFERENCES account (username),
+    FOREIGN KEY (blocked) REFERENCES account (username)
+    )"""
+    cursor.execute(create_blocked)
+
     # FRIENDS TABLE
     create_friends = """
     CREATE TABLE IF NOT EXISTS friends(
-    username_1 TEXT,
-    username_2 TEXT,
-    messages BLOB,
-    PRIMARY KEY (username_1, username_2),
-    FOREIGN KEY (username_1) REFERENCES account (username),
-    FOREIGN KEY (username_2) REFERENCES account (username)
+    sender TEXT,
+    recipient TEXT,
+    accepted INTEGER,
+    PRIMARY KEY (sender, recipient),
+    FOREIGN KEY (sender) REFERENCES account (username),
+    FOREIGN KEY (recipient) REFERENCES account (username)
     )"""
     cursor.execute(create_friends)
 
@@ -65,12 +76,12 @@ if __name__ == "__main__":
     ]
 
     add_friends = [
-        ("marsjdriver", "existinguser1"),
-        ("existinguser1", "janeSmith123")
+        ("marsjdriver", "existinguser1", 1),
+        ("janeSmith123", "existinguser1", 0)
     ]
 
     c.executemany("INSERT INTO account (username, email, double_hashed_password, salt, public_key, locked) VALUES(?, ?, ?, ?, ?, ?)", add_accounts)
-    c.executemany("INSERT INTO friends (username_1, username_2) VALUES(?, ?)", add_friends)
+    c.executemany("INSERT INTO friends (sender, recipient, accepted) VALUES(?, ?, ?)", add_friends)
 
     con.commit()
     con.close()
