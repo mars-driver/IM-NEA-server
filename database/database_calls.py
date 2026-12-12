@@ -1,7 +1,14 @@
 import sqlite3
+import os
+
+os.chdir("..")
+os.chdir("database")
+current_dir = os.getcwd()
+
+DATABASE_FILE_PATH = os.path.join(current_dir, "database.db")
 
 def username_in_db(username):
-    con = sqlite3.connect("C:\\Users\miran\PycharmProjects\IM_NEA_prototypes\database\database.db")
+    con = sqlite3.connect(DATABASE_FILE_PATH)
     c = con.cursor()
     c.execute("SELECT * FROM account WHERE username = ?;", (username,))
     user_exists = bool(c.fetchone())
@@ -9,7 +16,7 @@ def username_in_db(username):
     return user_exists
 
 def get_user(username):
-    con = sqlite3.connect("C:\\Users\miran\PycharmProjects\IM_NEA_prototypes\database\database.db")
+    con = sqlite3.connect(DATABASE_FILE_PATH)
     c = con.cursor()
     c.execute("SELECT * FROM account WHERE username = ?;", (username,))
     account_id, username, email_address, double_hashed_password, salt, public_key, locked = c.fetchone()
@@ -24,7 +31,7 @@ def get_user(username):
     return values_dict
 
 def add_user(username, email, double_hashed_password, salt, public_key):
-    con = sqlite3.connect("C:\\Users\miran\PycharmProjects\IM_NEA_prototypes\database\database.db")
+    con = sqlite3.connect(DATABASE_FILE_PATH)
     c = con.cursor()
     c.execute("""
     INSERT INTO account (username, email, double_hashed_password, salt, public_key, locked) 
@@ -35,7 +42,7 @@ def add_user(username, email, double_hashed_password, salt, public_key):
     add_friend("marsjdriver", username)
 
 def get_friends(username):
-    con = sqlite3.connect("C:\\Users\miran\PycharmProjects\IM_NEA_prototypes\database\database.db")
+    con = sqlite3.connect(DATABASE_FILE_PATH)
     c = con.cursor()
     friends_list = []
     c.execute("""
@@ -53,7 +60,7 @@ def get_friends(username):
     return friends_list
 
 def get_messages(username_a, username_b):
-    con = sqlite3.connect("C:\\Users\miran\PycharmProjects\IM_NEA_prototypes\database\database.db")
+    con = sqlite3.connect(DATABASE_FILE_PATH)
     c = con.cursor()
     messages_list = []
     c.execute(
@@ -76,7 +83,7 @@ def add_message(message_dict):
     recipient = message_dict["recipient"]
     message = message_dict["content"]
     time_sent = message_dict["time_sent"]
-    con = sqlite3.connect("C:\\Users\miran\PycharmProjects\IM_NEA_prototypes\database\database.db")
+    con = sqlite3.connect(DATABASE_FILE_PATH)
     c = con.cursor()
     c.execute("""
     INSERT INTO message (sender, recipient, message, time_sent, read_receipt) 
@@ -89,7 +96,7 @@ def read_messages(sender, recipient):
     """
     sets all messages sent by sender to recipient as read
     """
-    con = sqlite3.connect("C:\\Users\miran\PycharmProjects\IM_NEA_prototypes\database\database.db")
+    con = sqlite3.connect(DATABASE_FILE_PATH)
     c = con.cursor()
     c.execute("""
     UPDATE message 
@@ -103,7 +110,7 @@ def add_friend(sender, recipient):
     """
     adds a new friend record to the database
     """
-    con = sqlite3.connect("C:\\Users\miran\PycharmProjects\IM_NEA_prototypes\database\database.db")
+    con = sqlite3.connect(DATABASE_FILE_PATH)
     c = con.cursor()
     c.execute("""
     INSERT OR REPLACE INTO friends (sender, recipient, accepted) 
@@ -116,7 +123,7 @@ def accept_friend(sender, recipient):
     """
     updates "accepted" field in the friend record to True
     """
-    con = sqlite3.connect("C:\\Users\miran\PycharmProjects\IM_NEA_prototypes\database\database.db")
+    con = sqlite3.connect(DATABASE_FILE_PATH)
     c = con.cursor()
     c.execute("""
     UPDATE friends
@@ -130,7 +137,7 @@ def remove_friend(sender, recipient):
     """
     removes the record with the given usernames from the friends table
     """
-    con = sqlite3.connect("C:\\Users\miran\PycharmProjects\IM_NEA_prototypes\database\database.db")
+    con = sqlite3.connect(DATABASE_FILE_PATH)
     c = con.cursor()
     c.execute("""
     DELETE FROM friends
@@ -143,7 +150,7 @@ def block_user(blocker, blocked):
     """
     adds a new blocked record to the blocked table
     """
-    con = sqlite3.connect("C:\\Users\miran\PycharmProjects\IM_NEA_prototypes\database\database.db")
+    con = sqlite3.connect(DATABASE_FILE_PATH)
     c = con.cursor()
     c.execute("""
     INSERT INTO blocked (blocker, blocked) 
