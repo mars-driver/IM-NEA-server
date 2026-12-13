@@ -8,6 +8,9 @@ current_directory = os.getcwd()
 DATABASE_FILE_PATH = os.path.join(current_directory, "database.db")
 
 def username_in_db(username):
+    """
+    takes username, returns True if matching record found in database and False if not
+    """
     con = sqlite3.connect(DATABASE_FILE_PATH)
     c = con.cursor()
     c.execute("SELECT * FROM account WHERE username = ?;", (username,))
@@ -16,6 +19,9 @@ def username_in_db(username):
     return user_exists
 
 def get_user(username):
+    """
+    fetches the corresponding record from the database based on the given username
+    """
     con = sqlite3.connect(DATABASE_FILE_PATH)
     c = con.cursor()
     c.execute("SELECT * FROM account WHERE username = ?;", (username,))
@@ -31,6 +37,9 @@ def get_user(username):
     return values_dict
 
 def add_user(username, email, salt, public_key):
+    """
+    takes the given values and inserts a new record into the account table
+    """
     con = sqlite3.connect(DATABASE_FILE_PATH)
     c = con.cursor()
     c.execute("""
@@ -100,6 +109,9 @@ def get_messages(user_id_1, user_id_2):
     return messages_list
 
 def get_unread_messages(user_id, friend_id):
+    """
+    looks up the given ids in the message table and returns number of unread messages sent to the user by the friend
+    """
     con = sqlite3.connect(DATABASE_FILE_PATH)
     c = con.cursor()
     c.execute("SELECT COUNT(*) FROM message WHERE sender_id = ? AND recipient_id = ? AND read_receipt = False;", (friend_id, user_id))
@@ -108,6 +120,9 @@ def get_unread_messages(user_id, friend_id):
     return num_unread
 
 def add_message(message_dict):
+    """
+    take in a message dictionary and unpack it, before inserting it as a new record in the message table
+    """
     sender_id = message_dict["sender_id"]
     recipient_id = message_dict["recipient_id"]
     message = message_dict["content"]

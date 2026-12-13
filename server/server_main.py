@@ -9,7 +9,7 @@ print("Server is running on ip address", MY_HOST)
 # SERVER
 my_server = server.ChatServer(MY_HOST, MY_PORT)
 
-# TEST ROOMS
+# ROOMS
 my_server.add_chatroom("001", server.ChatRoom("001", "room 1", "admin"))
 my_server.add_chatroom("002", server.ChatRoom("002", "room 2", "admin"))
 my_server.add_chatroom("003", server.ChatRoom("003", "room 3", "admin"))

@@ -105,6 +105,9 @@ class ChatServer:
         self.__write_selector.unregister(client_socket)
 
     def get_client_object_from_username(self, client_username):
+        """
+        attempts to return client object for given username, or returns None if none found
+        """
         for client_object in self.__clients.values():
             if client_object.get_name() == client_username:
                 return client_object
@@ -112,6 +115,9 @@ class ChatServer:
             return None
 
     def init_server(self):
+        """
+        sets up the initial server information
+        """
         server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.set_socket(server_socket)
         server_socket.bind((self.get_host(), self.get_port()))
@@ -120,6 +126,9 @@ class ChatServer:
         self.add_to_selector("read", server_socket, self.accept_connection)
 
     def accept_connection(self, server_socket):
+        """
+        initialises a connection with a new client
+        """
         client_socket, address = server_socket.accept()
         print(f"Connected with {str(address)}")
         print("Registering client...")
@@ -143,8 +152,10 @@ class ChatServer:
         client_object.set_encryption_cipher(encryption_cipher)
         print("Encryption key established.")
 
-
     def receive_message(self, client_socket):
+        """
+        attempts to receive a new incoming message to decrypt and return, or returns None if no messages
+        """
         client_object = self.get_clients()[client_socket]
         current_user_id = client_object.get_user_id()
         current_user = client_object.get_name()
@@ -323,6 +334,9 @@ class ChatServer:
                 print(message_dict)
 
     def get_room_details(self, room_id):
+        """
+        asks the server for the details for the room with the given id, returns the response
+        """
         room = self.get_chatrooms()[room_id]
         current_usernames = room.get_members_names(self)  # list of client sockets
         room_dict = {
@@ -334,6 +348,9 @@ class ChatServer:
         return room_dict
 
     def broadcast(self, current_client_socket, message_bytes, room_id):
+        """
+        sends a message to every connected client other than the current one
+        """
         room_object = self.get_chatrooms()[room_id]
         members = room_object.get_members_objects()
         if len(members) > 0:
@@ -343,6 +360,9 @@ class ChatServer:
                     encrypt_and_send(client_object, message_bytes)
 
     def run(self):
+        """
+        runs the server
+        """
         self.init_server()
         while True:
             for key, _ in self.get_read_selector().select():
@@ -400,6 +420,9 @@ def receive_and_decrypt(client_object):
     return message_dict
 
 def get_server_address():
+    """
+    returns the address which the server is currently running on
+    """
     hostname = socket.gethostname()
     ip = socket.gethostbyname(hostname)
     return ip
