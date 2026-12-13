@@ -11,7 +11,7 @@ if __name__ == "__main__":
     create_account = """
     CREATE TABLE IF NOT EXISTS account(
     account_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    username TEXT,
+    username TEXT UNIQUE,
     email TEXT,
     salt TEXT,
     public_key TEXT,
@@ -22,23 +22,23 @@ if __name__ == "__main__":
     # BLOCKED TABLE
     create_blocked = """
     CREATE TABLE IF NOT EXISTS blocked(
-    blocker TEXT,
-    blocked TEXT,
-    PRIMARY KEY (blocker, blocked),
-    FOREIGN KEY (blocker) REFERENCES account (username),
-    FOREIGN KEY (blocked) REFERENCES account (username)
+    blocker_id INTEGER,
+    blocked_id INTEGER,
+    PRIMARY KEY (blocker_id, blocked_id),
+    FOREIGN KEY (blocker_id) REFERENCES account (account_id),
+    FOREIGN KEY (blocked_id) REFERENCES account (account_id)
     )"""
     cursor.execute(create_blocked)
 
     # FRIENDS TABLE
     create_friends = """
     CREATE TABLE IF NOT EXISTS friends(
-    sender TEXT,
-    recipient TEXT,
+    sender_id INTEGER,
+    recipient_id INTEGER,
     accepted INTEGER,
-    PRIMARY KEY (sender, recipient),
-    FOREIGN KEY (sender) REFERENCES account (username),
-    FOREIGN KEY (recipient) REFERENCES account (username)
+    PRIMARY KEY (sender_id, recipient_id),
+    FOREIGN KEY (sender_id) REFERENCES account (account_id),
+    FOREIGN KEY (recipient_id) REFERENCES account (account_id)
     )"""
     cursor.execute(create_friends)
 
@@ -46,13 +46,13 @@ if __name__ == "__main__":
     create_message = """
     CREATE TABLE IF NOT EXISTS message(
     message_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    sender TEXT,
-    recipient TEXT,
+    sender_id INTEGER,
+    recipient_id INTEGER,
     message TEXT,
     time_sent TEXT,
     read_receipt INTEGER,
-    FOREIGN KEY (sender) REFERENCES account (username),
-    FOREIGN KEY (recipient) REFERENCES account (username)
+    FOREIGN KEY (sender_id) REFERENCES account (account_id),
+    FOREIGN KEY (recipient_id) REFERENCES account (account_id)
     )"""
     cursor.execute(create_message)
 
@@ -75,12 +75,12 @@ if __name__ == "__main__":
     ]
 
     add_friends = [
-        ("marsjdriver", "existinguser1", 1),
-        ("janeSmith123", "existinguser1", 0)
+        (1, 3, 1),
+        (2, 1, 0)
     ]
 
     c.executemany("INSERT INTO account (username, email, salt, public_key, locked) VALUES(?, ?, ?, ?, ?)", add_accounts)
-    c.executemany("INSERT INTO friends (sender, recipient, accepted) VALUES(?, ?, ?)", add_friends)
+    c.executemany("INSERT INTO friends (sender_id, recipient_id, accepted) VALUES(?, ?, ?)", add_friends)
 
     con.commit()
     con.close()
