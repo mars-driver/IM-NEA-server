@@ -225,6 +225,7 @@ class ChatServer:
                 if recipient_object is not None: # if the recipient is currently connected
                     message_bytes = message_to_bytes("-DM-", message_dict)
                     encrypt_and_send(recipient_object, message_bytes)
+                    self.send_friends_list(recipient_object)
 
             case "-TEXT-":
                 room_id = client_object.get_current_room_id()
