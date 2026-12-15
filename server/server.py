@@ -147,7 +147,7 @@ class ChatServer:
             "server_public_key_string": server_encryption.key_to_string(server_public_key),
             "signature": signature
         })
-        client_socket.send(message_bytes)
+        client_socket.sendall(message_bytes)
         encryption_cipher = server_encryption.generate_cipher(server_private_key, client_public_key)
         client_object.set_encryption_cipher(encryption_cipher)
         print("Encryption key established.")
@@ -173,6 +173,7 @@ class ChatServer:
                     user_id = database_calls.add_user(username, email_address, salt, public_key)
                     response_dict = {"outcome": "-SUCCESS-"}
                     client_object.set_user_details(user_id, username)
+                    self.set_status(client_object)
                     print("Client signed up with username", username)
                 else:
                     response_dict = {"outcome": "-ERROR-"}
@@ -198,6 +199,7 @@ class ChatServer:
                         if server_encryption.verify_client_login(user_public_key, signature, random_challenge):
                             result = "-SUCCESS-"
                             client_object.set_user_details(user_dict["account_id"], username)
+                            self.set_status(client_object)
                             print("Client logged in with username", username)
                         else:
                             result = "-FAILURE-"
@@ -238,6 +240,8 @@ class ChatServer:
                 message_bytes = message_to_bytes("-DISCONNECT-", {"user": current_user, "members": members_list})
                 self.broadcast(client_socket, message_bytes, room_id)
                 client_object.set_current_room_id(None)
+                for client_object in self.get_clients().values():
+                    self.send_chatrooms(client_object)
                 print(current_user, "left room", room_id)
 
             case "-SET-ROOM-ID-":
@@ -249,6 +253,8 @@ class ChatServer:
                     members_names = room_object.get_members_names(self)
                     message_bytes = message_to_bytes("-JOIN-", {"user": current_user, "members": members_names})
                     self.broadcast(client_socket, message_bytes, room_id)
+                for client_object in self.get_clients().values():
+                    self.send_chatrooms(client_object)
                 print(client_object.get_name(), "joined room", client_object.get_current_room_id())
 
             case "-GET-ROOM-DETAILS-":
@@ -258,46 +264,16 @@ class ChatServer:
                 encrypt_and_send(client_object, message_bytes)
 
             case "-GET-CHATROOMS-":
-                chatrooms_list = []
-                for room in self.get_chatrooms().values(): # list of chatroom objects
-                    room_id = room.get_room_id()
-                    room_dict = self.get_room_details(room_id)
-                    chatrooms_list.append(room_dict)
-                message_bytes = message_to_bytes("-CHATROOMS-", {"chatrooms": chatrooms_list})
-                encrypt_and_send(client_object, message_bytes)
+                self.send_chatrooms(client_object)
 
             case "-GET-FRIENDS-":
-                friends_dicts_list = database_calls.get_friends(current_user_id)
-                friends_list = []
-                pending_list = []
-                for friend_dict in friends_dicts_list:
-                    if friend_dict["accepted"]:
-                        if friend_dict["sender_id"] == current_user_id:
-                            friend_id = friend_dict["recipient_id"]
-                            username = friend_dict["recipient"]
-                        else:
-                            friend_id = friend_dict["sender_id"]
-                            username = friend_dict["sender"]
-                        num_unread = database_calls.get_unread_messages(current_user_id, friend_id)
-                        if self.get_client_object_from_username(username) is not None:
-                            status = 1
-                        else:
-                            status = 0
-                        friends_list.append((username, status, num_unread))
-                    elif friend_dict["recipient"] == current_user:
-                        pending_list.append(friend_dict["sender"])
-                message_bytes = message_to_bytes("-FRIENDS-", {
-                    "friends_list": friends_list,
-                    "pending_list": pending_list
-                })
-                encrypt_and_send(client_object, message_bytes)
+                self.send_friends_list(client_object)
 
             case "-GET-MESSAGES-":
                 recipient_username = message_dict["recipient"]
                 recipient_dict = database_calls.get_user(recipient_username)
                 recipient_id = recipient_dict["account_id"]
                 recipient_public_key = recipient_dict["public_key"]
-                database_calls.read_messages(recipient_id, current_user_id) # sets all messages sent to the user as read
                 messages = database_calls.get_messages(current_user_id, recipient_id)
                 message_bytes = message_to_bytes("-MESSAGES-", {
                     "public_key": recipient_public_key,
@@ -305,22 +281,40 @@ class ChatServer:
                 })
                 encrypt_and_send(client_object, message_bytes)
 
+            case "-READ-MESSAGES-":
+                recipient_username = message_dict["recipient"]
+                recipient_dict = database_calls.get_user(recipient_username)
+                recipient_id = recipient_dict["account_id"]
+                database_calls.read_messages(recipient_id, current_user_id)  # sets all messages sent to the user as read
+
             case "-ADD-FRIEND-":
                 new_friend = message_dict["friend"]
                 new_friend_id = database_calls.get_user(new_friend)["account_id"]
                 database_calls.add_friend(current_user_id, new_friend_id)
+                self.send_friends_list(client_object)
+                friend_object = self.get_client_object_from_username(new_friend)
+                if friend_object is not None: # if the recipient is currently connected
+                    self.send_friends_list(friend_object)
                 print(client_object.get_name(), "added", new_friend)
 
             case "-REMOVE-FRIEND-":
                 friend = message_dict["friend"]
                 friend_id = database_calls.get_user(friend)["account_id"]
                 database_calls.remove_friend(current_user_id, friend_id)
+                self.send_friends_list(client_object)
+                friend_object = self.get_client_object_from_username(friend)
+                if friend_object is not None:  # if the recipient is currently connected
+                    self.send_friends_list(friend_object)
                 print(client_object.get_name(), "removed", friend)
 
             case "-ACCEPT-REQUEST-":
                 new_friend = message_dict["friend"]
                 new_friend_id = database_calls.get_user(new_friend)["account_id"]
                 database_calls.accept_friend(new_friend_id, current_user_id)
+                self.send_friends_list(client_object)
+                friend_object = self.get_client_object_from_username(new_friend)
+                if friend_object is not None:  # if the recipient is currently connected
+                    self.send_friends_list(friend_object)
                 print(client_object.get_name(), "accepted request from", new_friend)
 
             case "-BLOCK-USER-":
@@ -332,6 +326,16 @@ class ChatServer:
             case _:
                 print("other message")
                 print(message_dict)
+
+    def set_status(self, client_object):
+        """
+        updates friend list for all friends
+        """
+        friends_list, _ = self.get_friends_list(client_object)
+        for friend_tuple in friends_list:
+            friend_object = self.get_client_object_from_username(friend_tuple[0])
+            if friend_object is not None:
+                self.send_friends_list(friend_object)
 
     def get_room_details(self, room_id):
         """
@@ -346,6 +350,56 @@ class ChatServer:
             "members": current_usernames
         }
         return room_dict
+
+    def send_chatrooms(self, client_object):
+        """
+        sends the list of chatrooms to the client
+        """
+        chatrooms_list = []
+        for room in self.get_chatrooms().values():  # list of chatroom objects
+            room_id = room.get_room_id()
+            room_dict = self.get_room_details(room_id)
+            chatrooms_list.append(room_dict)
+        message_bytes = message_to_bytes("-CHATROOMS-", {"chatrooms": chatrooms_list})
+        encrypt_and_send(client_object, message_bytes)
+
+    def get_friends_list(self, client_object):
+        """
+        fetches the friends list for the requested client from the database
+        """
+        current_user_id = client_object.get_user_id()
+        current_user = client_object.get_name()
+        friends_dicts_list = database_calls.get_friends(current_user_id)
+        friends_list = []
+        pending_list = []
+        for friend_dict in friends_dicts_list:
+            if friend_dict["accepted"]:
+                if friend_dict["sender_id"] == current_user_id:
+                    friend_id = friend_dict["recipient_id"]
+                    username = friend_dict["recipient"]
+                else:
+                    friend_id = friend_dict["sender_id"]
+                    username = friend_dict["sender"]
+                num_unread = database_calls.get_unread_messages(current_user_id, friend_id)
+                if self.get_client_object_from_username(username) is not None:
+                    status = 1
+                else:
+                    status = 0
+                friends_list.append((username, status, num_unread))
+            elif friend_dict["recipient"] == current_user:
+                pending_list.append(friend_dict["sender"])
+        return friends_list, pending_list
+
+    def send_friends_list(self, client_object):
+        """
+        sends list for requested user to server
+        """
+        friends_list, pending_list = self.get_friends_list(client_object)
+        message_bytes = message_to_bytes("-FRIENDS-", {
+            "friends_list": friends_list,
+            "pending_list": pending_list
+        })
+        encrypt_and_send(client_object, message_bytes)
 
     def broadcast(self, current_client_socket, message_bytes, room_id):
         """
@@ -369,14 +423,15 @@ class ChatServer:
                 socket, callback = key.fileobj, key.data
                 try:
                     callback(socket)
-                except ConnectionResetError:
+                except Exception as e:
                     client_object = self.get_clients()[socket]
                     name = client_object.get_name()
-                    print("socket error", name)
+                    print(f"socket error for {name}: {e}")
                     room_id = client_object.get_current_room_id()
                     self.remove_from_selectors(socket)
                     self.remove_client(socket)
                     socket.close()
+                    self.set_status(client_object)
                     if room_id is not None:
                         room_object = self.get_chatrooms()[room_id]
                         room_object.remove_member(socket)

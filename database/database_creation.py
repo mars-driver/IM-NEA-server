@@ -48,8 +48,8 @@ if __name__ == "__main__":
     message_id INTEGER PRIMARY KEY AUTOINCREMENT,
     sender_id INTEGER,
     recipient_id INTEGER,
-    message TEXT,
-    time_sent TEXT,
+    message BLOB,
+    time_sent REAL,
     read_receipt INTEGER,
     FOREIGN KEY (sender_id) REFERENCES account (account_id),
     FOREIGN KEY (recipient_id) REFERENCES account (account_id)
@@ -67,11 +67,11 @@ if __name__ == "__main__":
 
     add_accounts = [
         ("existinguser1", "None", "31975e6429893d51f4eeecd793dc4235",
-         "9073e7b09c808aa8bc9078ddb7efd045f2ecc0a22d177a1c9d62244fdbfbd617d54984bde0d46af978865d6e62a1a8a7bfec3b8976480e0e6be1d48aa9e0faa3", False),
+         "9073e7b09c808aa8bc9078ddb7efd045f2ecc0a22d177a1c9d62244fdbfbd617d54984bde0d46af978865d6e62a1a8a7bfec3b8976480e0e6be1d48aa9e0faa3", 0),
         ("janeSmith123", "None", "a2597646e630b7905301ed9495f55796",
-         "bd5ab98f71ee923a3a22cc80a0ca925e4c9bb68516cf59448c46f6e225d20f75bfc1303fa6eaa3bd3207e6d059f3beefda33f95e057d38b4583c137d4172212d", True),
+         "bd5ab98f71ee923a3a22cc80a0ca925e4c9bb68516cf59448c46f6e225d20f75bfc1303fa6eaa3bd3207e6d059f3beefda33f95e057d38b4583c137d4172212d", 1),
         ("marsjdriver", "marsjdriver+im_nea@gmail.com", "eff83ac16979a3737bc1d0501a9b6a73",
-         "d8b50b288444f1fcd8fbe3c38257130ef83b55855030ae60036055e45a1d22359719ee37503dda7bb6bd0350837063d59fff001192b17b22a2d425c8d4d8c264", False),
+         "d8b50b288444f1fcd8fbe3c38257130ef83b55855030ae60036055e45a1d22359719ee37503dda7bb6bd0350837063d59fff001192b17b22a2d425c8d4d8c264", 0),
     ]
 
     add_friends = [

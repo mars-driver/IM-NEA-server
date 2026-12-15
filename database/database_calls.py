@@ -44,7 +44,7 @@ def add_user(username, email, salt, public_key):
     c = con.cursor()
     c.execute("""
     INSERT INTO account (username, email, salt, public_key, locked) 
-    VALUES (?, ?, ?, ?, False)
+    VALUES (?, ?, ?, ?, 0)
     RETURNING account_id;
     """,(username, email, salt, public_key))
     account_id = c.fetchone()[0]
@@ -114,7 +114,7 @@ def get_unread_messages(user_id, friend_id):
     """
     con = sqlite3.connect(DATABASE_FILE_PATH)
     c = con.cursor()
-    c.execute("SELECT COUNT(*) FROM message WHERE sender_id = ? AND recipient_id = ? AND read_receipt = False;", (friend_id, user_id))
+    c.execute("SELECT COUNT(*) FROM message WHERE sender_id = ? AND recipient_id = ? AND read_receipt = 0;", (friend_id, user_id))
     num_unread = c.fetchone()[0]
     con.close()
     return num_unread
@@ -131,7 +131,7 @@ def add_message(message_dict):
     c = con.cursor()
     c.execute("""
     INSERT INTO message (sender_id, recipient_id, message, time_sent, read_receipt) 
-    VALUES (?, ?, ?, ?, False);
+    VALUES (?, ?, ?, ?, 0);
     """,(sender_id, recipient_id, message, time_sent))
     con.commit()
     con.close()
@@ -144,8 +144,8 @@ def read_messages(sender_id, recipient_id):
     c = con.cursor()
     c.execute("""
     UPDATE message 
-    SET read_receipt = True 
-    WHERE sender_id = ? AND recipient_id = ?;
+    SET read_receipt = 1
+    WHERE sender_id = ? AND recipient_id = ? AND read_receipt = 0;
     """, (sender_id, recipient_id))
     con.commit()
     con.close()
@@ -158,7 +158,7 @@ def add_friend(sender_id, recipient_id):
     c = con.cursor()
     c.execute("""
     INSERT OR REPLACE INTO friends (sender_id, recipient_id, accepted) 
-    VALUES (?, ?, False);
+    VALUES (?, ?, 0);
     """, (sender_id, recipient_id))
     con.commit()
     con.close()
@@ -171,7 +171,7 @@ def accept_friend(sender_id, recipient_id):
     c = con.cursor()
     c.execute("""
     UPDATE friends
-    SET accepted = True
+    SET accepted = 1
     WHERE sender_id = ? AND recipient_id = ?;
     """, (sender_id, recipient_id))
     con.commit()
@@ -197,7 +197,7 @@ def block_user(blocker_id, blocked_id):
     con = sqlite3.connect(DATABASE_FILE_PATH)
     c = con.cursor()
     c.execute("""
-    INSERT INTO blocked (blocker_id, blocked_id) 
+    INSERT OR REPLACE INTO blocked (blocker_id, blocked_id) 
     VALUES (?, ?);
     """,(blocker_id, blocked_id))
     con.commit()
